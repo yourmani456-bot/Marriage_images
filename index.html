@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sravani &amp; Adithya — Live Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#fdf8f3',
+              100: '#faeee1',
+              200: '#f4dac0',
+              500: '#c88a4b',
+              600: '#b07237',
+              700: '#925928',
+              900: '#5a361a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- face-api.js 0.22.2 (proven fast & stable on mobile) -->
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <!-- heic2any for automatic HEIC / HEIF conversion in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <!-- JSZip for lossless Original-Quality ZIP downloads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- qrcodejs for 100% client-side QR code generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .font-serif-display { font-family: 'Playfair Display', serif; }
+    .masonry-grid { column-count: 1; column-gap: 1rem; }
+    @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
+    .masonry-item { break-inside: avoid; margin-bottom: 1rem; }
+    #qrCanvasContainer img, #qrCanvasContainer canvas { margin: 0 auto; border-radius: 0.75rem; }
+    .brand-secret-trigger { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    .mirror-video { transform: scaleX(-1); }
+  </style>
+</head>
+<body class="bg-brand-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 text-xs font-semibold shadow-lg"></div>
+
+  <!-- Top Navigation Bar (Clean Guest Header; 3-click S&A logo unlocks Studio Setup) -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-stone-900/90 backdrop-blur border-b border-stone-200 dark:border-stone-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div id="brandSecretTrigger" onclick="handleSecretLogoClick()" class="brand-secret-trigger flex items-center gap-3 cursor-pointer" title="Sravani &amp; Adithya — Live Studio">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-serif-display text-lg shadow-sm">
+          S&amp;A
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-serif-display text-lg font-bold leading-tight">Sravani &amp; Adithya</h1>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> LIVE
+            </span>
+          </div>
+          <p class="text-xs text-stone-500 dark:text-stone-400">Live Studio &bull; Private AI Photo Delivery</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="toggleDarkMode()" title="Toggle Theme"
+          class="p-2.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+
+    <!-- VIEW 1: GUEST VIEW (All Google Drive Photos + Scan My Face) -->
+    <section id="viewFind" class="space-y-6">
+      <!-- Guest Mode Tabs -->
+      <div class="flex justify-center">
+        <div class="inline-flex p-1 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm">
+          <button id="guestTabAll" onclick="setGuestMode('all')"
+            class="px-5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition">
+            All Photos (<span id="allPhotosCountTab">0</span>)
+          </button>
+          <button id="guestTabScan" onclick="setGuestMode('scan')"
+            class="px-5 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition">
+            Scan My Face
+          </button>
+        </div>
+      </div>
+
+      <!-- ALL PHOTOS GALLERY SECTION (Auto-synced from Google Drive) -->
+      <div id="allPhotosSection" class="space-y-5">
+        <div class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-serif-display text-2xl font-bold">All Wedding Photos</h3>
+              <p id="allPhotosSummary" class="text-sm text-stone-600 dark:text-stone-400">Syncing from Google Drive...</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="downloadAllOriginalZip(false, true)" id="downloadAllGalleryZipBtn"
+                class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">
+                Download All (0) &mdash; Original ZIP
+              </button>
+            </div>
+          </div>
+          <div id="allZipProgressWrap" class="hidden">
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span id="allZipStatusText">Preparing original-quality ZIP...</span>
+              <span id="allZipPercentText">0%</span>
+            </div>
+            <div class="w-full h-2 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="allZipProgressBar" class="h-full bg-emerald-600 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <div id="allPhotosGrid" class="masonry-grid"></div>
+        <div id="allLoadMoreWrap" class="hidden text-center pt-2">
+          <button onclick="loadMoreAllPhotos()" id="allLoadMoreBtn"
+            class="px-6 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 text-sm font-semibold hover:opacity-90 transition shadow-sm">
+            Load More Photos
+          </button>
+        </div>
+      </div>
+
+      <!-- FACE SCAN WRAPPER -->
+      <div id="faceScanSection" class="hidden space-y-8">
+      <!-- Selfie Portal Card -->
+      <div id="selfiePortal" class="max-w-xl mx-auto bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-sm p-6 sm:p-8 text-center">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-100 text-brand-900 dark:bg-brand-900/40 dark:text-brand-200 text-xs font-semibold mb-4">
+          Privacy-First Gallery &bull; Matched Photos Only
+        </div>
+        <h2 class="font-serif-display text-3xl sm:text-4xl font-bold mb-6">Find Your Photos</h2>
+
+
+        <!-- Selfie Preview (supports 1 to 3 angles: Front + Left/Right Side) -->
+        <div id="selfiePreviewWrap" class="hidden mb-5">
+          <div id="selfiePreviewRow" class="flex items-center justify-center gap-3 flex-wrap">
+            <img id="selfiePreviewImg" class="w-28 h-28 rounded-full object-cover border-4 border-brand-500 shadow-md" alt="Your selfie" />
+          </div>
+        </div>
+
+
+
+        <!-- Live Camera Box -->
+        <div id="cameraWrap" class="hidden mb-5">
+          <video id="cameraVideo" autoplay playsinline muted class="w-full max-w-xs mx-auto rounded-xl border border-stone-300 dark:border-stone-700 bg-black mirror-video"></video>
+          <div class="mt-3 flex flex-wrap justify-center gap-2">
+            <button onclick="captureCameraSelfie()" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium">
+              Capture Selfie
+            </button>
+            <button onclick="switchCameraFacing()" class="px-3.5 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-medium">
+              Switch Camera
+            </button>
+            <button onclick="stopCamera()" class="px-3.5 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-medium">
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons (Scan Face with Camera is Primary) -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center mb-4">
+          <button onclick="startCamera()"
+            class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+            </svg>
+            Scan My Face (Camera)
+          </button>
+          <label class="cursor-pointer px-5 py-3 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-medium text-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            Choose Selfie Photo
+            <input id="selfieInput" type="file" accept="image/*,.heic,.heif,.avif,.webp,.tif,.tiff,.bmp,.dng,.raw,.cr2,.nef,.arw" class="hidden" onchange="handleSelfieUpload(event)" />
+          </label>
+          <input id="nativeCameraInput" type="file" accept="image/*" capture="user" class="hidden" onchange="handleSelfieUpload(event)" />
+        </div>
+
+        <!-- Source Status -->
+        <p id="sourceStatus" class="text-xs text-stone-500 dark:text-stone-400">Connecting to gallery...</p>
+
+        <!-- Progress Bar -->
+        <div id="scanProgressWrap" class="hidden mt-5 text-left">
+          <div class="flex justify-between text-xs font-medium mb-1">
+            <span id="scanStatusText">Loading AI face models...</span>
+            <span id="scanPercentText">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+            <div id="scanProgressBar" class="h-full bg-brand-600 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Matched Results Section (Streams in live as photos match!) -->
+      <div id="matchedResultsSection" class="hidden space-y-5">
+        <div class="bg-white dark:bg-stone-900 p-4 sm:p-5 rounded-2xl border border-stone-200 dark:border-stone-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-serif-display text-2xl font-bold">Your Matched Photos</h3>
+              <p id="matchSummaryText" class="text-sm text-stone-600 dark:text-stone-400"></p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="downloadAllOriginalZip(false)" id="downloadAllZipBtn"
+                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">
+                Download All (0) &mdash; Original ZIP
+              </button>
+              <button onclick="downloadAllOriginalZip(true)" id="downloadFavZipBtn"
+                class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                Download Favorites (0) &mdash; ZIP
+              </button>
+              <button onclick="toggleFavoritesFilter()" id="favFilterBtn"
+                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition">
+                Favorites (<span id="favCountBadge">0</span>)
+              </button>
+              <button onclick="resetSelfieScan()"
+                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 hover:opacity-90 transition">
+                Scan Another Selfie
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Background Scan Progress Bar (visible while streaming matches) -->
+          <div id="liveScanBanner" class="hidden">
+            <div class="flex justify-between text-xs font-medium mb-1 text-brand-700 dark:text-brand-300">
+              <span id="liveScanText">Scanning remaining photos in background...</span>
+              <span id="liveScanPct">0%</span>
+            </div>
+            <div class="w-full h-2 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="liveScanBar" class="h-full bg-brand-600 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Instant Match Sensitivity Toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
+            <span class="text-xs font-medium text-stone-500 dark:text-stone-400">Match Sensitivity (instant adjust):</span>
+            <div class="inline-flex rounded-xl border border-stone-200 dark:border-stone-700 p-0.5 bg-stone-50 dark:bg-stone-950">
+              <button id="sensStrict" onclick="setSensitivity(0.42)" class="px-3 py-1 rounded-lg text-xs font-medium transition">Strict</button>
+              <button id="sensBalanced" onclick="setSensitivity(0.47)" class="px-3 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white transition">Balanced (Default)</button>
+              <button id="sensBroad" onclick="setSensitivity(0.52)" class="px-3 py-1 rounded-lg text-xs font-medium transition">Group &amp; Side Boost</button>
+            </div>
+          </div>
+
+          <!-- ZIP Download Progress Bar -->
+          <div id="zipProgressWrap" class="hidden">
+            <div class="flex justify-between text-xs font-medium mb-1">
+              <span id="zipStatusText">Preparing original-quality ZIP...</span>
+              <span id="zipPercentText">0%</span>
+            </div>
+            <div class="w-full h-2 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+              <div id="zipProgressBar" class="h-full bg-emerald-600 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="matchedGrid" class="masonry-grid"></div>
+        <div id="noMatchesBox" class="hidden text-center py-12 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800">
+          <p class="text-base font-medium mb-1">No matching photos found at this sensitivity.</p>
+          <p class="text-sm text-stone-500 dark:text-stone-400 mb-4">Try clicking <strong>Balanced</strong> above or upload a clearer front-facing selfie.</p>
+          <button onclick="resetSelfieScan()" class="px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-medium">Scan Another Selfie</button>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: HIDDEN STUDIO & GDRIVE SETUP (Unlocked via 3 clicks on S&A logo) -->
+    <section id="viewStudio" class="hidden space-y-6 max-w-3xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200 dark:border-stone-800">
+        <button onclick="switchTab('find')" class="px-3.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-medium transition">
+          &larr; Back to Guest View
+        </button>
+        <button onclick="openQrModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+          Share QR Code
+        </button>
+      </div>
+
+      <!-- Google Drive Sync (Zero JSON, Zero Manual Indexing) -->
+      <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-6 shadow-sm space-y-4">
+        <div>
+          <h2 class="font-serif-display text-2xl font-bold">Google Drive Sync</h2>
+          <p class="text-sm text-stone-500 dark:text-stone-400">Connect your public ("Anyone with the link — Viewer") Google Drive folder and go straight back to Guest View. All image formats &amp; unlimited size supported.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Google Drive Folder URL or Folder ID</label>
+          <input id="gdriveFolderInput" type="text" placeholder="https://drive.google.com/drive/folders/..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Google Drive API Key</label>
+          <input id="gdriveApiKeyInput" type="password" placeholder="AIza..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent text-sm focus:ring-2 focus:ring-brand-500 outline-none" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveAndSyncGDrive()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm transition">
+            Save &amp; Sync Google Drive
+          </button>
+          <button onclick="clearGDriveConfig()" class="px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-medium transition">
+            Clear Config
+          </button>
+        </div>
+        <p id="gdriveSyncStatus" class="text-sm font-medium text-stone-600 dark:text-stone-400"></p>
+      </div>
+
+
+    </section>
+  </main>
+
+  <!-- Share QR Code Modal -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-serif-display text-xl font-bold">Share Event QR Code</h3>
+        <button onclick="closeQrModal()" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-stone-500 dark:text-stone-400 mb-3">
+        Guests can scan this QR code to open <strong>Sravani &amp; Adithya — Live Studio</strong> directly.
+      </p>
+      <div class="bg-white p-4 rounded-xl border border-stone-200 flex items-center justify-center mb-4">
+        <div id="qrCanvasContainer"></div>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1">Share URL (edit &amp; regenerate)</label>
+          <div class="flex gap-2">
+            <input id="qrUrlInput" type="text" class="flex-1 px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-transparent text-xs outline-none focus:ring-2 focus:ring-brand-500" />
+            <button onclick="generateQrCode()" class="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium">Update</button>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400 cursor-pointer">
+          <input id="includeFolderParam" type="checkbox" onchange="updateQrUrlFromToggle()" class="rounded border-stone-300" />
+          Include Google Drive Folder ID in share link (<code>?folder=...</code>)
+        </label>
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button onclick="downloadQrPng()" class="px-3 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold text-center transition">Download PNG</button>
+          <button id="copyLinkBtn" onclick="copyShareLink()" class="px-3 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold text-center transition">Copy Link</button>
+          <button onclick="shareOnWhatsApp()" class="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold text-center transition">WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4" onclick="closeLightbox(event)">
+    <button onclick="closeLightbox()" class="absolute top-4 right-4 text-white/80 hover:text-white p-2">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+    <button onclick="navLightbox(-1); event.stopPropagation();" class="absolute left-3 sm:left-6 text-white/80 hover:text-white p-2">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+      </svg>
+    </button>
+    <img id="lightboxImg" class="max-h-[78vh] max-w-[92vw] rounded-xl object-contain shadow-2xl" onclick="event.stopPropagation()" alt="Matched photo" />
+    <div class="mt-4 flex items-center gap-3" onclick="event.stopPropagation()">
+      <button onclick="downloadCurrentLightboxSingle()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-lg transition">
+        Download Single (Original Quality)
+      </button>
+    </div>
+    <button onclick="navLightbox(1); event.stopPropagation();" class="absolute right-3 sm:right-6 text-white/80 hover:text-white p-2">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Footer -->
+  <footer class="py-6 text-center text-xs text-stone-500 dark:text-stone-400 border-t border-stone-200 dark:border-stone-800 space-y-1">
+    <p>&copy; 2026 Sravani &amp; Adithya. All rights reserved.</p>
+    <p class="font-semibold tracking-widest uppercase text-stone-700 dark:text-stone-300">MADE BY MANIHAS</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 24/7 DEPLOYMENT CONFIG (Paste your Folder ID & Website-Restricted API Key)
+    // =========================================================================
+    const DEFAULT_CONFIG = {
+      FOLDER_ID: '', // e.g. '1AbCDeFgHiJkLmNoPqRsTuVwXyZ'
+      API_KEY: ''    // e.g. 'AIzaSy...'
+    };
+
+    // State
+    let photos = []; // { id, name, size, url, scanUrl, fallbackUrl, downloadUrl, apiKey?, fileObj? }
+    let autoCache = {}; // Silent automatic IndexedDB cache for instant repeat scans
+    let lastMatchScores = []; // [{ photo, bestDist }]
+    let matchedPhotos = [];
+    let currentThreshold = 0.47;
+    let extraAngleUrls = [];
+    let favorites = new Set();
+    let showFavsOnly = false;
+    let currentLightboxIdx = 0;
+    let lightboxSource = 'matched'; // 'matched' | 'all'
+    let guestMode = 'all';
+    let allVisibleLimit = 60;
+    const ALL_PAGE_STEP = 60;
+    let modelsLoaded = false;
+    let cameraStream = null;
+    let cameraFacingMode = 'user';
+    let scanSessionId = 0;
+    let secretClickCount = 0;
+    let secretClickTimer = null;
+
+    const STORAGE_FOLDER = 'livestudio_gdrive_folder';
+    const STORAGE_APIKEY = 'livestudio_gdrive_apikey';
+    const MODEL_URLS = [
+      'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights',
+      'https://justadudewhohacks.github.io/face-api.js/models'
+    ];
+    const IMAGE_EXT_REGEX = /\.(jpe?g|png|gif|webp|bmp|svg|avif|heic|heif|tiff?|ico|jfif|dng|raw|cr2|cr3|nef|arw|orf|rw2|pef|srw)$/i;
+
+    // Silent Automatic IndexedDB Cache (no buttons, no JSON files)
+    const DB_NAME = 'LiveStudioAutoCacheDB_v5_AllConditions';
+    const DB_STORE = 'faces';
+
+    function openCacheDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadAutoCache() {
+      try {
+        const db = await openCacheDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).get('cacheMap');
+          req.onsuccess = () => resolve(req.result || {});
+          req.onerror = () => resolve({});
+        });
+      } catch (_) { return {}; }
+    }
+
+    async function saveAutoCache(map) {
+      try {
+        const db = await openCacheDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(map, 'cacheMap');
+          tx.oncomplete = resolve;
+          tx.onerror = resolve;
+        });
+      } catch (_) {}
+    }
+
+    // Toast
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // Secret 3-Click Studio Unlock
+    function handleSecretLogoClick() {
+      secretClickCount++;
+      clearTimeout(secretClickTimer);
+      if (secretClickCount >= 3) {
+        secretClickCount = 0;
+        const studioHidden = document.getElementById('viewStudio').classList.contains('hidden');
+        switchTab(studioHidden ? 'studio' : 'find');
+        showToast(studioHidden ? 'Studio Setup Unlocked' : 'Returned to Guest View');
+      } else {
+        secretClickTimer = setTimeout(() => { secretClickCount = 0; }, 1500);
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById('viewFind').classList.toggle('hidden', tab !== 'find');
+      document.getElementById('viewStudio').classList.toggle('hidden', tab !== 'studio');
+    }
+
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function extractFolderId(input) {
+      const trimmed = (input || '').trim();
+      const match = trimmed.match(/folders\/([a-zA-Z0-9_-]+)/);
+      return match ? match[1] : trimmed;
+    }
+
+    function formatBytes(bytes) {
+      const b = Number(bytes);
+      if (!b || isNaN(b)) return '';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB';
+      return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function setGuestMode(mode) {
+      guestMode = mode;
+      document.getElementById('faceScanSection').classList.toggle('hidden', mode !== 'scan');
+      document.getElementById('allPhotosSection').classList.toggle('hidden', mode !== 'all');
+      const scanBtn = document.getElementById('guestTabScan');
+      const allBtn = document.getElementById('guestTabAll');
+      if (mode === 'scan') {
+        scanBtn.className = 'px-5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition';
+        allBtn.className = 'px-5 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition';
+      } else {
+        allBtn.className = 'px-5 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition';
+        scanBtn.className = 'px-5 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition';
+        renderAllPhotosGallery();
+      }
+    }
+
+    function renderAllPhotosGallery() {
+      const grid = document.getElementById('allPhotosGrid');
+      const summary = document.getElementById('allPhotosSummary');
+      const loadMoreWrap = document.getElementById('allLoadMoreWrap');
+      const loadMoreBtn = document.getElementById('allLoadMoreBtn');
+      const dlBtn = document.getElementById('downloadAllGalleryZipBtn');
+
+      summary.textContent = photos.length > 0
+        ? `Showing ${Math.min(allVisibleLimit, photos.length)} of ${photos.length} Google Drive photos (Original Quality Downloads)`
+        : 'No photos synced from Google Drive yet.';
+      dlBtn.textContent = `Download All (${photos.length}) — Original ZIP`;
+      dlBtn.classList.toggle('hidden', photos.length === 0);
+
+      grid.innerHTML = '';
+      if (photos.length === 0) {
+        loadMoreWrap.classList.add('hidden');
+        return;
+      }
+
+      const slice = photos.slice(0, allVisibleLimit);
+      slice.forEach((p, idx) => {
+        const sizeLabel = formatBytes(p.size);
+        const card = document.createElement('div');
+        card.className = 'masonry-item group relative rounded-2xl overflow-hidden bg-stone-200 dark:bg-stone-800 shadow-sm';
+        const fallbackAttr = p.fallbackUrl ? `onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${p.fallbackUrl}';}"` : '';
+        card.innerHTML = `
+          <img src="${p.url}" ${fallbackAttr} alt="${p.name}" loading="lazy" onclick="openLightbox(${idx}, 'all')"
+            class="w-full h-auto block cursor-pointer transition duration-300 group-hover:scale-[1.02]" />
+          ${sizeLabel ? `<div class="absolute top-2 left-2"><span class="px-2 py-0.5 rounded-full bg-black/65 text-white text-[11px]">${sizeLabel}</span></div>` : ''}
+          <div class="absolute bottom-2 right-2 flex gap-1.5">
+            <button onclick="downloadSingleOriginal('${p.id}')"
+              class="px-3 py-1.5 rounded-full bg-brand-600/95 hover:bg-brand-700 text-white text-xs font-semibold transition shadow">
+              &#8595; Original
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      if (allVisibleLimit < photos.length) {
+        loadMoreWrap.classList.remove('hidden');
+        loadMoreBtn.textContent = `Load More Photos (${photos.length - allVisibleLimit} remaining)`;
+      } else {
+        loadMoreWrap.classList.add('hidden');
+      }
+    }
+
+    function loadMoreAllPhotos() {
+      allVisibleLimit += ALL_PAGE_STEP;
+      renderAllPhotosGallery();
+    }
+
+    function updateSourceStatus() {
+      const el = document.getElementById('sourceStatus');
+      document.getElementById('allPhotosCountTab').textContent = photos.length;
+      if (photos.length === 0) {
+        el.textContent = 'Gallery is getting ready. Please check back shortly.';
+      } else {
+        el.textContent = `${photos.length} wedding photos synced from Google Drive — ready to scan your face.`;
+      }
+      if (guestMode === 'all') renderAllPhotosGallery();
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', async () => {
+      autoCache = await loadAutoCache();
+      const params = new URLSearchParams(window.location.search);
+      const savedFolder = params.get('folder') || localStorage.getItem(STORAGE_FOLDER) || DEFAULT_CONFIG.FOLDER_ID || '';
+      const savedKey = localStorage.getItem(STORAGE_APIKEY) || DEFAULT_CONFIG.API_KEY || '';
+
+      if (savedFolder) document.getElementById('gdriveFolderInput').value = savedFolder;
+      if (savedKey) document.getElementById('gdriveApiKeyInput').value = savedKey;
+
+      if (savedFolder && savedKey) {
+        await syncGDrive(savedFolder, savedKey, true);
+      } else {
+        updateSourceStatus();
+      }
+    });
+
+    async function saveAndSyncGDrive() {
+      const folderId = extractFolderId(document.getElementById('gdriveFolderInput').value);
+      const apiKey = document.getElementById('gdriveApiKeyInput').value.trim();
+      if (!folderId || !apiKey) {
+        document.getElementById('gdriveSyncStatus').textContent = 'Please enter both Google Drive Folder URL/ID and API Key.';
+        return;
+      }
+      localStorage.setItem(STORAGE_FOLDER, folderId);
+      localStorage.setItem(STORAGE_APIKEY, apiKey);
+      await syncGDrive(folderId, apiKey, false);
+    }
+
+    async function syncGDrive(folderId, apiKey, silent) {
+      const statusEl = document.getElementById('gdriveSyncStatus');
+      if (!silent) statusEl.textContent = 'Syncing all photos from Google Drive...';
+      try {
+        let allFiles = [];
+        let pageToken = '';
+        const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+
+        do {
+          const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+          const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,mimeType,size,thumbnailLink,webContentLink)&pageSize=1000${tokenParam}&key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`Google Drive API error (${res.status}). Check folder sharing & API key.`);
+          const data = await res.json();
+          for (const f of (data.files || [])) {
+            const m = (f.mimeType || '').toLowerCase();
+            if (m.startsWith('image/') || IMAGE_EXT_REGEX.test(f.name || '')) {
+              allFiles.push(f);
+            }
+          }
+          pageToken = data.nextPageToken || '';
+          if (!silent && pageToken) {
+            statusEl.textContent = `Syncing... found ${allFiles.length} images so far...`;
+          }
+        } while (pageToken);
+
+        photos = allFiles.map(f => {
+          const driveThumb = f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+$/, '=s1800') : '';
+          return {
+            id: f.id,
+            name: f.name,
+            size: f.size || 0,
+            url: `https://lh3.googleusercontent.com/d/${f.id}=w2000`,
+            // Fast lightweight 480px thumbnail strictly for ultra-fast AI face scanning
+            scanUrl: `https://lh3.googleusercontent.com/d/${f.id}=w1800`,
+            fallbackUrl: driveThumb || `https://drive.google.com/thumbnail?id=${f.id}&sz=w1800`,
+            downloadUrl: f.webContentLink || `https://drive.google.com/uc?export=download&id=${f.id}`,
+            apiKey: apiKey
+          };
+        });
+
+        statusEl.textContent = `Synced ${photos.length} photos from Google Drive! Go back to Guest View and scan your selfie.`;
+        updateSourceStatus();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        updateSourceStatus();
+      }
+    }
+
+    function clearGDriveConfig() {
+      localStorage.removeItem(STORAGE_FOLDER);
+      localStorage.removeItem(STORAGE_APIKEY);
+      document.getElementById('gdriveFolderInput').value = '';
+      document.getElementById('gdriveApiKeyInput').value = '';
+      photos = [];
+      document.getElementById('gdriveSyncStatus').textContent = 'Google Drive config cleared.';
+      updateSourceStatus();
+    }
+
+    // Normalize any local File (HEIC/HEIF + huge files via ObjectURL)
+    async function fileToBrowserUrl(file) {
+      const name = (file.name || '').toLowerCase();
+      const type = (file.type || '').toLowerCase();
+      const isHeic = type.includes('heic') || type.includes('heif') || name.endsWith('.heic') || name.endsWith('.heif');
+      if (isHeic && typeof heic2any === 'function') {
+        try {
+          const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+          const blob = Array.isArray(converted) ? converted[0] : converted;
+          return URL.createObjectURL(blob);
+        } catch (_) {}
+      }
+      return URL.createObjectURL(file);
+    }
+
+    async function handleLocalPhotosUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const countEl = document.getElementById('localPhotoCount');
+      countEl.textContent = `Loading ${files.length} photo(s)...`;
+      for (const file of files) {
+        const url = await fileToBrowserUrl(file);
+        photos.push({
+          id: 'local-' + Math.random().toString(36).slice(2, 9),
+          name: file.name,
+          size: file.size,
+          url: url,
+          scanUrl: url,
+          downloadUrl: url,
+          fileObj: file
+        });
+      }
+      const localCount = photos.filter(p => p.id.startsWith('local-')).length;
+      countEl.textContent = `${localCount} local photos loaded`;
+      updateSourceStatus();
+    }
+
+    // Dual-Mode Camera Engine
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById('nativeCameraInput').click();
+        return;
+      }
+      try {
+        stopCamera(true);
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: cameraFacingMode }, audio: false });
+        } catch (_) {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = cameraStream;
+        video.classList.toggle('mirror-video', cameraFacingMode === 'user');
+        await video.play();
+        document.getElementById('cameraWrap').classList.remove('hidden');
+      } catch (_) {
+        showToast('Opening device camera...');
+        document.getElementById('nativeCameraInput').click();
+      }
+    }
+
+    function switchCameraFacing() {
+      cameraFacingMode = cameraFacingMode === 'user' ? 'environment' : 'user';
+      startCamera();
+    }
+
+    function stopCamera(keepVisible = false) {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      if (!keepVisible) document.getElementById('cameraWrap').classList.add('hidden');
+    }
+
+    function captureCameraSelfie() {
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      if (cameraFacingMode === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      stopCamera();
+      startFaceScan(dataUrl);
+    }
+
+    async function handleExtraAnglesUpload(e) {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      if (!files.length) return;
+      for (const f of files) {
+        const u = await fileToBrowserUrl(f);
+        extraAngleUrls.push(u);
+      }
+      extraAngleUrls = extraAngleUrls.slice(0, 3);
+      document.getElementById('extraAnglesCount').textContent = `${extraAngleUrls.length} side angle${extraAngleUrls.length === 1 ? '' : 's'} added`;
+      document.getElementById('clearExtraAnglesBtn').classList.remove('hidden');
+      showToast(`Added ${extraAngleUrls.length} extra angle(s) for side/group matching!`);
+    }
+
+    function clearExtraAngles() {
+      extraAngleUrls = [];
+      document.getElementById('extraAnglesInput').value = '';
+      document.getElementById('extraAnglesCount').textContent = '0 side angles added';
+      document.getElementById('clearExtraAnglesBtn').classList.add('hidden');
+    }
+
+    async function handleSelfieUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      setProgress(5, 'Preparing selfie...');
+      const url = await fileToBrowserUrl(file);
+      startFaceScan(url);
+    }
+
+    // AI Models (exact matching 0.22.2 weights with automatic CDN fallback)
+    async function loadModels() {
+      if (modelsLoaded) return;
+      if (typeof faceapi === 'undefined') {
+        throw new Error('Face AI library failed to load. Check internet connection and reload.');
+      }
+      let lastErr = null;
+      for (const url of MODEL_URLS) {
+        try {
+          await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(url),
+            faceapi.nets.ssdMobilenetv1.loadFromUri(url),
+            faceapi.nets.faceLandmark68Net.loadFromUri(url),
+            faceapi.nets.faceRecognitionNet.loadFromUri(url)
+          ]);
+          modelsLoaded = true;
+          return;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw new Error('Could not load AI models: ' + (lastErr ? lastErr.message : 'Network error'));
+    }
+
+    function setProgress(pct, text) {
+      document.getElementById('scanProgressWrap').classList.remove('hidden');
+      document.getElementById('scanProgressBar').style.width = `${pct}%`;
+      document.getElementById('scanPercentText').textContent = `${Math.round(pct)}%`;
+      document.getElementById('scanStatusText').textContent = text;
+    }
+
+    function loadImgElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        if (/^https?:/i.test(src)) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to decode image'));
+        img.src = src;
+      });
+    }
+
+    function withTimeout(promise, ms, label) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(label + ' timed out')), ms))
+      ]);
+    }
+
+    const yieldUI = () => new Promise(r => setTimeout(r, 30));
+
+    async function loadPhotoWithFallback(photo) {
+      try {
+        return await loadImgElement(photo.scanUrl || photo.url);
+      } catch (_) {
+        if (photo.fallbackUrl) return await loadImgElement(photo.fallbackUrl);
+        throw new Error('Unreachable image');
+      }
+    }
+
+    function createCanvasFromImg(img, maxDim = 1000, padRatio = 0, mirror = false) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) throw new Error('Image has invalid dimensions (0x0).');
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      const dw = Math.round(w * scale);
+      const dh = Math.round(h * scale);
+      const padX = Math.round(dw * padRatio);
+      const padY = Math.round(dh * padRatio);
+      const canvas = document.createElement('canvas');
+      canvas.width = dw + padX * 2;
+      canvas.height = dh + padY * 2;
+      const ctx = canvas.getContext('2d');
+      if (padRatio > 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      if (mirror) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(img, padX, padY, dw, dh);
+      return canvas;
+    }
+
+    // Automatic Low-Light / Backlit Gamma + Contrast Enhancer (fast pixel LUT, only runs when dark)
+    function enhanceLowLightIfNeeded(canvas) {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return canvas;
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      // Sample every 16th pixel to estimate average luminance quickly
+      let sumLuma = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 64) {
+        sumLuma += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        count++;
+      }
+      const avgLuma = count > 0 ? sumLuma / count : 128;
+      if (avgLuma >= 105) return canvas; // Already well-lit, keep untouched
+
+      const gamma = avgLuma < 65 ? 0.56 : 0.72;
+      const lut = new Uint8ClampedArray(256);
+      for (let v = 0; v < 256; v++) {
+        // Gamma lift + gentle contrast stretch to bring out facial features in dark wedding shots
+        let lifted = Math.pow(v / 255, gamma) * 255;
+        lifted = (lifted - 128) * 1.12 + 128;
+        lut[v] = lifted < 0 ? 0 : (lifted > 255 ? 255 : Math.round(lifted));
+      }
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = lut[data[i]];
+        data[i + 1] = lut[data[i + 1]];
+        data[i + 2] = lut[data[i + 2]];
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    function cropFaceFromImg(img, normBox, padFactor = 0.70, maxDim = 512) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return null;
+      const bx = normBox[0] * iw;
+      const by = normBox[1] * ih;
+      const bw = normBox[2] * iw;
+      const bh = normBox[3] * ih;
+      const padX = bw * padFactor;
+      const padY = bh * padFactor;
+      const sx = Math.max(0, Math.floor(bx - padX));
+      const sy = Math.max(0, Math.floor(by - padY));
+      const ex = Math.min(iw, Math.ceil(bx + bw + padX));
+      const ey = Math.min(ih, Math.ceil(by + bh + padY));
+      const sw = ex - sx;
+      const sh = ey - sy;
+      if (sw < 16 || sh < 16) return null;
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(96, Math.round(sw * scale));
+      canvas.height = Math.max(96, Math.round(sh * scale));
+      canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    function boxIoU(a, b) {
+      const ax2 = a[0] + a[2], ay2 = a[1] + a[3];
+      const bx2 = b[0] + b[2], by2 = b[1] + b[3];
+      const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(a[0], b[0]));
+      const iy = Math.max(0, Math.min(ay2, by2) - Math.max(a[1], b[1]));
+      const inter = ix * iy;
+      if (inter <= 0) return 0;
+      const union = a[2] * a[3] + b[2] * b[3] - inter;
+      return union > 0 ? inter / union : 0;
+    }
+
+    // Multi-Scale Tiled Face Detector:
+    // Pass A: Full-frame (catches solo, portraits, close-ups, normal group shots)
+    // Pass B: 2x2 overlapping tiles on 1800px image (2x zoom inside neural net for LONG-VIEW & distant GROUP faces)
+    // Both passes automatically apply low-light gamma lift when the frame or tile is dark!
+    async function detectAllFacesMultiScale(img) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const ssdFullOpts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.30 });
+      const ssdTileOpts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.28 });
+      const collected = []; // { d: [128 floats], b: [nx, ny, nw, nh], score, area }
+
+      // Pass A: Full-frame at 1100px
+      const fullCanvas = createCanvasFromImg(img, 1100, 0, false);
+      enhanceLowLightIfNeeded(fullCanvas);
+      try {
+        const fullDets = await faceapi
+          .detectAllFaces(fullCanvas, ssdFullOpts)
+          .withFaceLandmarks()
+          .withFaceDescriptors();
+        for (const det of fullDets) {
+          const b = det.detection.box;
+          if (b.width < 18 || b.height < 18) continue;
+          const nb = [b.x / fullCanvas.width, b.y / fullCanvas.height, b.width / fullCanvas.width, b.height / fullCanvas.height];
+          collected.push({
+            d: Array.from(det.descriptor).map(v => Math.round(v * 10000) / 10000),
+            b: nb.map(v => Math.round(v * 10000) / 10000),
+            score: det.detection.score,
+            area: nb[2] * nb[3]
+          });
+        }
+      } catch (_) {}
+
+      // Pass B: 2x2 Overlapping Tiles (18% overlap so faces on edges/seams are never split)
+      // Skips tiling only if photo is already a single close-up solo portrait (face covers > 14% of frame)
+      const isCloseUpSolo = collected.length === 1 && collected[0].area > 0.14;
+      if (!isCloseUpSolo && Math.max(iw, ih) >= 700) {
+        const tileSpecs = [
+          { x: 0.00, y: 0.00, w: 0.59, h: 0.59 },
+          { x: 0.41, y: 0.00, w: 0.59, h: 0.59 },
+          { x: 0.00, y: 0.41, w: 0.59, h: 0.59 },
+          { x: 0.41, y: 0.41, w: 0.59, h: 0.59 }
+        ];
+        const tileCanvas = document.createElement('canvas');
+        const tCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
+
+        for (const t of tileSpecs) {
+          const sx = Math.floor(t.x * iw);
+          const sy = Math.floor(t.y * ih);
+          const sw = Math.ceil(t.w * iw);
+          const sh = Math.ceil(t.h * ih);
+          const scale = Math.min(1, 900 / Math.max(sw, sh));
+          tileCanvas.width = Math.max(64, Math.round(sw * scale));
+          tileCanvas.height = Math.max(64, Math.round(sh * scale));
+          tCtx.drawImage(img, sx, sy, sw, sh, 0, 0, tileCanvas.width, tileCanvas.height);
+          enhanceLowLightIfNeeded(tileCanvas);
+
+          try {
+            const tileDets = await faceapi
+              .detectAllFaces(tileCanvas, ssdTileOpts)
+              .withFaceLandmarks()
+              .withFaceDescriptors();
+
+            for (const det of tileDets) {
+              const b = det.detection.box;
+              if (b.width < 18 || b.height < 18) continue;
+              // Map tile box back to full-image normalized coordinates
+              const nx = t.x + (b.x / tileCanvas.width) * t.w;
+              const ny = t.y + (b.y / tileCanvas.height) * t.h;
+              const nw = (b.width / tileCanvas.width) * t.w;
+              const nh = (b.height / tileCanvas.height) * t.h;
+              const nb = [nx, ny, nw, nh];
+
+              // Deduplicate against already-found faces (keep higher-confidence tile version for small faces)
+              let merged = false;
+              for (let k = 0; k < collected.length; k++) {
+                if (boxIoU(collected[k].b, nb) > 0.35) {
+                  // Prefer tile detection when face is small (< 4% of image) because tile has 2x sharper pixels
+                  if (nb[2] * nb[3] < 0.04 || det.detection.score > collected[k].score) {
+                    collected[k] = {
+                      d: Array.from(det.descriptor).map(v => Math.round(v * 10000) / 10000),
+                      b: nb.map(v => Math.round(v * 10000) / 10000),
+                      score: det.detection.score,
+                      area: nb[2] * nb[3]
+                    };
+                  }
+                  merged = true;
+                  break;
+                }
+              }
+              if (!merged) {
+                collected.push({
+                  d: Array.from(det.descriptor).map(v => Math.round(v * 10000) / 10000),
+                  b: nb.map(v => Math.round(v * 10000) / 10000),
+                  score: det.detection.score,
+                  area: nb[2] * nb[3]
+                });
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      return collected.map(c => ({ d: c.d, b: c.b }));
+    }
+
+    function cosineSimilarity(a, b) {
+      let dot = 0, na = 0, nb = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        na += a[i] * a[i];
+        nb += b[i] * b[i];
+      }
+      return dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-8);
+    }
+
+    function compareFaceToSelfie(selfieRef, faceDesc) {
+      // Compare against every reference angle (Front + Left/Right Side + Mirrored) and take the best match
+      let bestDist = Infinity;
+      let bestCos = -1;
+      for (const ref of selfieRef.angles) {
+        const dNormal = faceapi.euclideanDistance(ref.normal, faceDesc);
+        const dFlipped = ref.flipped ? faceapi.euclideanDistance(ref.flipped, faceDesc) : dNormal;
+        const dist = Math.min(dNormal, dFlipped) * 0.65 + ((dNormal + dFlipped) / 2) * 0.35;
+        const cos = cosineSimilarity(ref.mean, faceDesc);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestCos = cos;
+        }
+      }
+      return { dist: bestDist, cos: bestCos };
+    }
+
+    // High-Accuracy Selfie Reference Builder (auto low-light lift + largest face + mirrored ensemble)
+    async function buildSelfieReference(selfieImg) {
+      let lastErr = null;
+      const pickLargest = (dets) => {
+        if (!dets || dets.length === 0) return null;
+        return dets.slice().sort((a, b) => (b.detection.box.width * b.detection.box.height) - (a.detection.box.width * a.detection.box.height))[0];
+      };
+
+      setProgress(22, 'Analyzing your selfie (HD)...');
+      await yieldUI();
+      let chosenCanvas = enhanceLowLightIfNeeded(createCanvasFromImg(selfieImg, 720, 0, false));
+      let mirrorCanvas = enhanceLowLightIfNeeded(createCanvasFromImg(selfieImg, 720, 0, true));
+      let mainDet = null;
+
+      try {
+        const dets = await withTimeout(
+          faceapi.detectAllFaces(chosenCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 })).withFaceLandmarks().withFaceDescriptors(),
+          18000, 'Pass 1'
+        );
+        mainDet = pickLargest(dets);
+      } catch (err) { lastErr = err; }
+
+      if (!mainDet) {
+        setProgress(30, 'Refining selfie framing...');
+        await yieldUI();
+        chosenCanvas = enhanceLowLightIfNeeded(createCanvasFromImg(selfieImg, 720, 0.22, false));
+        mirrorCanvas = enhanceLowLightIfNeeded(createCanvasFromImg(selfieImg, 720, 0.22, true));
+        try {
+          const dets = await withTimeout(
+            faceapi.detectAllFaces(chosenCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.22 })).withFaceLandmarks().withFaceDescriptors(),
+            18000, 'Pass 2'
+          );
+          mainDet = pickLargest(dets);
+        } catch (err) { lastErr = err; }
+      }
+
+      if (!mainDet) {
+        setProgress(36, 'Running fallback selfie detector...');
+        await yieldUI();
+        try {
+          const dets = await withTimeout(
+            faceapi.detectAllFaces(chosenCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.22 })).withFaceLandmarks().withFaceDescriptors(),
+            15000, 'Pass 3'
+          );
+          mainDet = pickLargest(dets);
+        } catch (err) { lastErr = err; }
+      }
+
+      if (!mainDet) {
+        if (lastErr) throw new Error('Face detector error: ' + lastErr.message);
+        return null;
+      }
+
+      // Compute mirrored selfie descriptor for pose-invariant accuracy
+      let flippedDesc = null;
+      try {
+        const fDets = await withTimeout(
+          faceapi.detectAllFaces(mirrorCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.28 })).withFaceLandmarks().withFaceDescriptors(),
+          12000, 'Mirror Pass'
+        );
+        const fMain = pickLargest(fDets);
+        if (fMain) flippedDesc = fMain.descriptor;
+      } catch (_) {}
+
+      const mean = new Float32Array(128);
+      for (let i = 0; i < 128; i++) {
+        mean[i] = flippedDesc ? (mainDet.descriptor[i] + flippedDesc[i]) / 2 : mainDet.descriptor[i];
+      }
+
+      // Show cropped face preview so guest sees the exact locked face
+      try {
+        const b = mainDet.detection.box;
+        const normBox = [b.x / chosenCanvas.width, b.y / chosenCanvas.height, b.width / chosenCanvas.width, b.height / chosenCanvas.height];
+        const previewCrop = cropFaceFromImg(chosenCanvas, normBox, 0.35, 256);
+        if (previewCrop) {
+          document.getElementById('selfiePreviewImg').src = previewCrop.toDataURL('image/jpeg', 0.9);
+        }
+      } catch (_) {}
+
+      return { normal: mainDet.descriptor, flipped: flippedDesc, mean };
+    }
+
+    async function buildMultiAngleReference(primaryImg) {
+      const primary = await buildSelfieReference(primaryImg);
+      if (!primary) return null;
+      const angles = [primary];
+      for (let i = 0; i < extraAngleUrls.length; i++) {
+        try {
+          setProgress(38 + i * 3, `Analyzing side angle ${i + 1} of ${extraAngleUrls.length}...`);
+          await yieldUI();
+          const sideImg = await loadImgElement(extraAngleUrls[i]);
+          const sideRef = await buildSelfieReference(sideImg);
+          if (sideRef) angles.push(sideRef);
+        } catch (_) {}
+      }
+      return { angles };
+    }
+
+    // Stage 2: High-Resolution (2000px) Cropped-Face Double Verification + Low-Light Lift
+    // Re-crops the candidate face from the crisp 2000px HD photo (even for distant long-view faces!)
+    // enhances low-light shadows if dark, and verifies landmarks + 128-D embedding
+    async function verifyCandidateHD(photo, candidateBox, selfieRef, stage1Dist) {
+      try {
+        const hdImg = await loadImgElement(photo.url);
+        const faceCrop = cropFaceFromImg(hdImg, candidateBox, 0.72, 512);
+        if (!faceCrop) return null;
+        enhanceLowLightIfNeeded(faceCrop);
+
+        let dets = await faceapi
+          .detectAllFaces(faceCrop, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.28 }))
+          .withFaceLandmarks()
+          .withFaceDescriptors();
+
+        // Fallback to TinyFaceDetector on steep side-view crops if SSD missed
+        if (!dets || dets.length === 0) {
+          dets = await faceapi
+            .detectAllFaces(faceCrop, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.25 }))
+            .withFaceLandmarks()
+            .withFaceDescriptors();
+        }
+
+        if (!dets || dets.length === 0) return null;
+
+        let best = { dist: Infinity, cos: -1 };
+        for (const d of dets) {
+          if (d.detection.box.width < 22 || d.detection.box.height < 22) continue;
+          const res = compareFaceToSelfie(selfieRef, d.descriptor);
+          if (res.dist < best.dist) best = res;
+        }
+        if (best.dist === Infinity) return null;
+
+        // Both Stage 1 and Stage 2 HD crop must agree (blocks strangers while keeping real long-view/side/low-light matches)
+        const verifiedDist = Math.max(best.dist, (stage1Dist + best.dist) / 2);
+        return { dist: verifiedDist, cos: best.cos };
+      } catch (_) {
+        return stage1Dist <= 0.42 ? { dist: stage1Dist + 0.03, cos: 0.88 } : null;
+      }
+    }
+
+    // =========================================================================
+    // ALL-CONDITIONS MULTI-SCALE + LOW-LIGHT + HD VERIFICATION FACE MATCHER
+    // Handles Solo, Group, Long-View, Side-Angle & Low-Light Wedding Photos
+    // =========================================================================
+    async function startFaceScan(selfieUrl) {
+      if (photos.length === 0) {
+        showToast('No wedding photos synced yet.');
+        return;
+      }
+      const mySession = ++scanSessionId;
+      document.getElementById('selfiePreviewImg').src = selfieUrl;
+      document.getElementById('selfiePreviewWrap').classList.remove('hidden');
+      lastMatchScores = [];
+      matchedPhotos = [];
+
+      try {
+        setProgress(10, 'Loading high-accuracy AI models...');
+        await loadModels();
+        if (mySession !== scanSessionId) return;
+
+        const selfieImg = await loadImgElement(selfieUrl);
+        const selfieRef = await buildMultiAngleReference(selfieImg);
+        if (mySession !== scanSessionId) return;
+        if (!selfieRef) {
+          setProgress(0, 'Could not detect a clear face. Try a front-facing photo with your full face visible.');
+          return;
+        }
+
+        document.getElementById('selfiePortal').classList.add('hidden');
+        document.getElementById('matchedResultsSection').classList.remove('hidden');
+        const liveBanner = document.getElementById('liveScanBanner');
+        const liveText = document.getElementById('liveScanText');
+        const livePct = document.getElementById('liveScanPct');
+        const liveBar = document.getElementById('liveScanBar');
+        liveBanner.classList.remove('hidden');
+
+        const STAGE1_CANDIDATE_CUTOFF = 0.56;
+
+        // Step 1: Check already-cached photos first & run HD verification on candidates
+        const uncached = [];
+        const cachedCandidates = [];
+        for (const p of photos) {
+          if (autoCache[p.id]) {
+            let best = { dist: Infinity, cos: -1, box: null };
+            for (const entry of autoCache[p.id]) {
+              const res = compareFaceToSelfie(selfieRef, new Float32Array(entry.d));
+              if (res.dist < best.dist) best = { dist: res.dist, cos: res.cos, box: entry.b };
+            }
+            if (best.dist <= STAGE1_CANDIDATE_CUTOFF && best.box) {
+              cachedCandidates.push({ photo: p, stage1Dist: best.dist, box: best.box });
+            }
+          } else {
+            uncached.push(p);
+          }
+        }
+
+        for (const cand of cachedCandidates) {
+          if (mySession !== scanSessionId) return;
+          const verified = await verifyCandidateHD(cand.photo, cand.box, selfieRef, cand.stage1Dist);
+          if (verified && verified.dist <= 0.53 && verified.cos >= 0.81) {
+            lastMatchScores.push({ photo: cand.photo, bestDist: verified.dist, cos: verified.cos });
+          }
+        }
+        applyThresholdAndRender(uncached.length > 0);
+
+        // Step 2: Multi-Scale (Full-Frame + 2x2 Tiled Long-View) + Low-Light + Stage 2 HD Crop Verification
+        let scanned = photos.length - uncached.length;
+        const BATCH_SIZE = 2; // 2 concurrent multi-scale images keeps mobile RAM safe & steady
+
+        for (let i = 0; i < uncached.length; i += BATCH_SIZE) {
+          if (mySession !== scanSessionId) return;
+          const batch = uncached.slice(i, i + BATCH_SIZE);
+
+          await Promise.all(batch.map(async (p) => {
+            try {
+              const img = await loadPhotoWithFallback(p);
+              const faces = await detectAllFacesMultiScale(img);
+              autoCache[p.id] = faces;
+
+              let best = { dist: Infinity, cos: -1, box: null };
+              for (const entry of faces) {
+                const res = compareFaceToSelfie(selfieRef, new Float32Array(entry.d));
+                if (res.dist < best.dist) best = { dist: res.dist, cos: res.cos, box: entry.b };
+              }
+
+              // Stage 2: Double-verify candidate face at crisp 2000px HD resolution + low-light lift
+              if (best.dist <= STAGE1_CANDIDATE_CUTOFF && best.box) {
+                const verified = await verifyCandidateHD(p, best.box, selfieRef, best.dist);
+                if (verified && verified.dist <= 0.53 && verified.cos >= 0.81) {
+                  lastMatchScores.push({ photo: p, bestDist: verified.dist, cos: verified.cos });
+                }
+              }
+            } catch (_) {
+              autoCache[p.id] = [];
+            }
+            scanned++;
+          }));
+
+          const pct = Math.round((scanned / photos.length) * 100);
+          liveBar.style.width = `${pct}%`;
+          livePct.textContent = `${pct}%`;
+          liveText.textContent = `Deep-scanning (long-view/group/low-light) ${scanned} of ${photos.length}... (${matchedPhotos.length} verified match${matchedPhotos.length === 1 ? '' : 'es'})`;
+
+          applyThresholdAndRender(scanned < photos.length);
+          if (i % (BATCH_SIZE * 5) === 0) saveAutoCache(autoCache);
+          await yieldUI();
+        }
+
+        saveAutoCache(autoCache);
+        liveBanner.classList.add('hidden');
+        applyThresholdAndRender(false);
+      } catch (err) {
+        setProgress(0, 'Error during AI scan: ' + err.message);
+      }
+    }
+
+    function setSensitivity(threshold) {
+      currentThreshold = threshold;
+      const map = { 0.42: 'sensStrict', 0.47: 'sensBalanced', 0.52: 'sensBroad' };
+      Object.entries(map).forEach(([val, id]) => {
+        const btn = document.getElementById(id);
+        if (Number(val) === threshold) {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white transition';
+        } else {
+          btn.className = 'px-3 py-1 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-300 transition';
+        }
+      });
+      const stillScanning = !document.getElementById('liveScanBanner').classList.contains('hidden');
+      applyThresholdAndRender(stillScanning);
+    }
+
+    function applyThresholdAndRender(stillScanning = false) {
+      const minCos = currentThreshold <= 0.42 ? 0.88 : (currentThreshold <= 0.47 ? 0.85 : 0.82);
+      matchedPhotos = lastMatchScores
+        .filter(item => item.bestDist <= currentThreshold && (item.cos === undefined || item.cos >= minCos))
+        .map(item => ({
+          ...item.photo,
+          // Calibrated human-friendly match % (0.25 dist -> 99%, 0.45 dist -> 80%)
+          confidence: Math.max(60, Math.min(99, Math.round((1 - item.bestDist * 0.45) * 100)))
+        }))
+        .sort((a, b) => b.confidence - a.confidence);
+      renderMatchedGallery(stillScanning);
+    }
+
+    function renderMatchedGallery(stillScanning = false) {
+      const list = showFavsOnly ? matchedPhotos.filter(p => favorites.has(p.id)) : matchedPhotos;
+      document.getElementById('matchSummaryText').textContent = stillScanning
+        ? `Found ${matchedPhotos.length} photo${matchedPhotos.length === 1 ? '' : 's'} so far (scanning more live)...`
+        : `Found ${matchedPhotos.length} matched photo${matchedPhotos.length === 1 ? '' : 's'} out of ${photos.length} total.`;
+      document.getElementById('favCountBadge').textContent = favorites.size;
+
+      const allBtn = document.getElementById('downloadAllZipBtn');
+      allBtn.textContent = `Download All (${matchedPhotos.length}) — Original ZIP`;
+      allBtn.classList.toggle('hidden', matchedPhotos.length === 0);
+
+      const favZipBtn = document.getElementById('downloadFavZipBtn');
+      favZipBtn.textContent = `Download Favorites (${favorites.size}) — ZIP`;
+      favZipBtn.classList.toggle('hidden', favorites.size === 0);
+
+      const grid = document.getElementById('matchedGrid');
+      const noBox = document.getElementById('noMatchesBox');
+      grid.innerHTML = '';
+
+      if (list.length === 0) {
+        noBox.classList.toggle('hidden', stillScanning);
+        return;
+      }
+      noBox.classList.add('hidden');
+
+      list.forEach((p, idx) => {
+        const isFav = favorites.has(p.id);
+        const sizeLabel = formatBytes(p.size);
+        const card = document.createElement('div');
+        card.className = 'masonry-item group relative rounded-2xl overflow-hidden bg-stone-200 dark:bg-stone-800 shadow-sm';
+        const fallbackAttr = p.fallbackUrl ? `onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${p.fallbackUrl}';}"` : '';
+        card.innerHTML = `
+          <img src="${p.url}" ${fallbackAttr} alt="${p.name}" loading="lazy" onclick="openLightbox(${idx})"
+            class="w-full h-auto block cursor-pointer transition duration-300 group-hover:scale-[1.02]" />
+          <div class="absolute top-2 left-2 flex gap-1.5">
+            <span class="px-2 py-0.5 rounded-full bg-black/65 text-white text-[11px] font-semibold">${p.confidence}% match</span>
+            ${sizeLabel ? `<span class="px-2 py-0.5 rounded-full bg-black/65 text-white text-[11px]">${sizeLabel}</span>` : ''}
+          </div>
+          <div class="absolute bottom-2 right-2 flex gap-1.5">
+            <button onclick="toggleFav('${p.id}')" class="p-2 rounded-full bg-black/70 text-white hover:bg-black/90 transition" title="Favorite">
+              ${isFav ? '&#10084;&#65039;' : '&#9825;'}
+            </button>
+            <button onclick="downloadSingleOriginal('${p.id}')"
+              class="px-3 py-1.5 rounded-full bg-brand-600/95 hover:bg-brand-700 text-white text-xs font-semibold transition shadow">
+              &#8595; Original
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function toggleFav(id) {
+      if (favorites.has(id)) favorites.delete(id);
+      else favorites.add(id);
+      const stillScanning = !document.getElementById('liveScanBanner').classList.contains('hidden');
+      renderMatchedGallery(stillScanning);
+    }
+
+    function toggleFavoritesFilter() {
+      showFavsOnly = !showFavsOnly;
+      const stillScanning = !document.getElementById('liveScanBanner').classList.contains('hidden');
+      renderMatchedGallery(stillScanning);
+    }
+
+    function resetSelfieScan() {
+      scanSessionId++; // Cancel any running background scan
+      showFavsOnly = false;
+      document.getElementById('liveScanBanner').classList.add('hidden');
+      document.getElementById('matchedResultsSection').classList.add('hidden');
+      document.getElementById('selfiePortal').classList.remove('hidden');
+      document.getElementById('scanProgressWrap').classList.add('hidden');
+      document.getElementById('selfieInput').value = '';
+    }
+
+    // =========================================================================
+    // ORIGINAL QUALITY DOWNLOAD ENGINE (Single + All-at-Once ZIP)
+    // =========================================================================
+    async function fetchOriginalBlob(photo) {
+      if (photo.fileObj) return photo.fileObj;
+      if (photo.apiKey && !photo.id.startsWith('local-')) {
+        const mediaUrl = `https://www.googleapis.com/drive/v3/files/${photo.id}?alt=media&key=${encodeURIComponent(photo.apiKey)}`;
+        const res = await fetch(mediaUrl);
+        if (res.ok) return await res.blob();
+      }
+      const res = await fetch(photo.url);
+      if (!res.ok) throw new Error('Download failed');
+      return await res.blob();
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+    }
+
+    async function downloadSingleOriginal(photoId) {
+      const photo = matchedPhotos.find(p => p.id === photoId) || photos.find(p => p.id === photoId);
+      if (!photo) return;
+      showToast(`Downloading original: ${photo.name}...`);
+      try {
+        const blob = await fetchOriginalBlob(photo);
+        triggerBlobDownload(blob, photo.name);
+      } catch (_) {
+        window.open(photo.downloadUrl, '_blank');
+      }
+    }
+
+    async function downloadAllOriginalZip(favsOnly, fromAllGallery = false) {
+      const list = fromAllGallery ? photos : (favsOnly ? matchedPhotos.filter(p => favorites.has(p.id)) : matchedPhotos);
+      if (list.length === 0) return;
+      if (typeof JSZip === 'undefined') {
+        showToast('ZIP library not loaded.');
+        return;
+      }
+
+      const wrap = document.getElementById(fromAllGallery ? 'allZipProgressWrap' : 'zipProgressWrap');
+      const bar = document.getElementById(fromAllGallery ? 'allZipProgressBar' : 'zipProgressBar');
+      const status = document.getElementById(fromAllGallery ? 'allZipStatusText' : 'zipStatusText');
+      const pctEl = document.getElementById(fromAllGallery ? 'allZipPercentText' : 'zipPercentText');
+      wrap.classList.remove('hidden');
+
+      const zip = new JSZip();
+      const usedNames = new Set();
+
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const pct = Math.round(((i + 1) / list.length) * 90);
+        bar.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+        status.textContent = `Packing original photo ${i + 1} of ${list.length}: ${p.name}`;
+        try {
+          const blob = await fetchOriginalBlob(p);
+          let fname = p.name || `photo_${i + 1}.jpg`;
+          let counter = 1;
+          while (usedNames.has(fname)) {
+            const dot = fname.lastIndexOf('.');
+            fname = dot > 0 ? `${fname.slice(0, dot)}_${counter}${fname.slice(dot)}` : `${fname}_${counter}`;
+            counter++;
+          }
+          usedNames.add(fname);
+          zip.file(fname, blob, { compression: 'STORE' });
+        } catch (_) {}
+      }
+
+      status.textContent = 'Finalizing lossless ZIP archive...';
+      bar.style.width = '98%';
+      pctEl.textContent = '98%';
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const zipName = favsOnly ? 'Sravani_Adithya_Favorites_Original.zip' : 'Sravani_Adithya_Photos_Original.zip';
+      triggerBlobDownload(zipBlob, zipName);
+      bar.style.width = '100%';
+      pctEl.textContent = '100%';
+      status.textContent = `Downloaded ${zipName}!`;
+      setTimeout(() => wrap.classList.add('hidden'), 3000);
+    }
+
+    // Lightbox
+    function getLightboxList() {
+      if (lightboxSource === 'all') return photos;
+      return showFavsOnly ? matchedPhotos.filter(p => favorites.has(p.id)) : matchedPhotos;
+    }
+
+    function openLightbox(idx, source = 'matched') {
+      lightboxSource = source;
+      currentLightboxIdx = idx;
+      const list = getLightboxList();
+      if (!list[idx]) return;
+      document.getElementById('lightboxImg').src = list[idx].url;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox(e) {
+      if (!e || e.target.id === 'lightboxModal') {
+        document.getElementById('lightboxModal').classList.add('hidden');
+      }
+    }
+
+    function navLightbox(dir) {
+      const list = getLightboxList();
+      if (list.length === 0) return;
+      currentLightboxIdx = (currentLightboxIdx + dir + list.length) % list.length;
+      document.getElementById('lightboxImg').src = list[currentLightboxIdx].url;
+    }
+
+    function downloadCurrentLightboxSingle() {
+      const list = getLightboxList();
+      if (list[currentLightboxIdx]) downloadSingleOriginal(list[currentLightboxIdx].id);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (document.getElementById('lightboxModal').classList.contains('hidden')) return;
+      if (e.key === 'ArrowRight') navLightbox(1);
+      if (e.key === 'ArrowLeft') navLightbox(-1);
+      if (e.key === 'Escape') closeLightbox();
+    });
+
+    // Share QR Code
+    function openQrModal() {
+      const urlInput = document.getElementById('qrUrlInput');
+      if (!urlInput.value) urlInput.value = window.location.href.split('?')[0];
+      document.getElementById('qrModal').classList.remove('hidden');
+      generateQrCode();
+    }
+
+    function closeQrModal() {
+      document.getElementById('qrModal').classList.add('hidden');
+    }
+
+    function updateQrUrlFromToggle() {
+      const base = document.getElementById('qrUrlInput').value.split('?')[0];
+      const includeFolder = document.getElementById('includeFolderParam').checked;
+      const folderId = extractFolderId(document.getElementById('gdriveFolderInput').value || localStorage.getItem(STORAGE_FOLDER) || DEFAULT_CONFIG.FOLDER_ID || '');
+      document.getElementById('qrUrlInput').value = (includeFolder && folderId) ? `${base}?folder=${encodeURIComponent(folderId)}` : base;
+      generateQrCode();
+    }
+
+    function generateQrCode() {
+      const container = document.getElementById('qrCanvasContainer');
+      const url = document.getElementById('qrUrlInput').value.trim() || window.location.href;
+      container.innerHTML = '';
+      new QRCode(container, { text: url, width: 220, height: 220, colorDark: '#1c1917', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+    }
+
+    function downloadQrPng() {
+      const container = document.getElementById('qrCanvasContainer');
+      const canvas = container.querySelector('canvas');
+      const img = container.querySelector('img');
+      const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+      if (!dataUrl) return;
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'sravani-adithya-qr.png';
+      a.click();
+    }
+
+    function copyShareLink() {
+      const url = document.getElementById('qrUrlInput').value.trim();
+      const btn = document.getElementById('copyLinkBtn');
+      const onSuccess = () => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = orig), 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(onSuccess).catch(() => fallbackCopy(url, onSuccess));
+      } else {
+        fallbackCopy(url, onSuccess);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function shareOnWhatsApp() {
+      const url = document.getElementById('qrUrlInput').value.trim();
+      const msg = encodeURIComponent(`Find your photos from Sravani & Adithya's wedding using a quick selfie: ${url}`);
+      window.open(`https://wa.me/?text=${msg}`, '_blank');
+    }
+  </script>
+</body>
+</html>
